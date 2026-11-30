@@ -1,8 +1,10 @@
+import type { FieldErrors } from '../forms/contracts.ts';
+import type { ItemFormValues } from '../forms/itemSchema.ts';
 import type { Item, ItemQuery } from '../lib/types.ts';
 
 export class ApiError extends Error {
   name = 'ApiError';
-  constructor(public status: number, message: string, public todo?: string) {
+  constructor(public status: number, message: string, public todo?: string, public fieldErrors: FieldErrors = {}) {
     super(message);
   }
 }
@@ -54,4 +56,18 @@ export function getHealth(signal?: AbortSignal) {
 
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : 'Сеть недоступна';
+}
+
+
+export async function createItem(values: ItemFormValues): Promise<Item> {
+  let response: Response;
+  try {
+    response = await fetch('/api/items', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
+    });
+  } catch { throw new ApiError(0, 'Нет связи с сервером. Поля и черновик сохранены.'); }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(response.status, body?.error ?? 'Ошибка отправки', body?.todo, body?.fieldErrors ?? {});
+  if (!body?.item?._id) throw new ApiError(502, 'Сервер не вернул созданную находку');
+  return body.item as Item;
 }

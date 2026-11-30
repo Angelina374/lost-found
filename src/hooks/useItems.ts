@@ -1,44 +1,32 @@
-import { useEffect, useState } from 'react';
-import { getItems } from '../api/client.ts';
-import type { Item } from '../lib/types.ts';
+import { useCallback, useEffect, useState } from 'react';
+import { ApiError, getItems, messageOf } from '../api/client.ts';
+import type { Item, ItemQuery } from '../lib/types.ts';
 
-type ItemsState =
+export type ListState =
   | { status: 'loading' }
-  | { status: 'error'; message: string; todo?: string }
-  | { status: 'ready'; items: Item[]; q?: string; filtered?: boolean };
+  | { status: 'ready'; items: Item[]; q: string }
+  | { status: 'error'; message: string; todo?: string };
 
-export function useItems(q?: string, category?: string) {
-  const [state, setState] = useState<ItemsState>({ status: 'loading' });
+function errorState(error: unknown): ListState {
+  return { status: 'error', message: messageOf(error), todo: error instanceof ApiError ? error.todo : undefined };
+}
 
+export function useItems(query: ItemQuery): { state: ListState; retry: () => void; todo?: string } {
+  const [state, setState] = useState<ListState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  // P03-STALE
   useEffect(() => {
     const controller = new AbortController();
-    const signal = controller.signal;
-
     setState({ status: 'loading' });
-
-    getItems({ q, category, signal })
-      .then((result) => {
-        if (signal.aborted) return;
-        setState({
-          status: 'ready',
-          items: result.items,
-          q,
-          filtered: !!(q || category),
-        });
-      })
-      .catch((err) => {
-        if (signal.aborted) return;
-        if (err.name === 'AbortError') return;
-        setState({
-          status: 'error',
-          message: err.message || 'Неизвестная ошибка',
-        });
+    getItems(query, controller.signal)
+      .then(({ items }) => setState({ status: 'ready', items, q: query.q ?? '' }))
+      .catch((error) => {
+        if (!controller.signal.aborted) setState(errorState(error));
       });
+    return () => controller.abort();
+  }, [query.q, query.category, attempt]);
 
-    return () => {
-      controller.abort();
-    };
-  }, [q, category]);
-
-  return state;
+  const retry = useCallback(() => setAttempt(count => count + 1), []);
+  return { state, retry };
 }

@@ -1,17 +1,14 @@
 import { itemStore } from '../../../lib/db.ts';
-import { HttpError, errorResponse } from '../../../lib/http.ts';
+import { errorResponse, HttpError } from '../../../lib/http.ts';
 
-export async function GET(request: Request, { id }: { id: string }) {
+// P03-API: GET /api/items/D-101
+export async function GET(_request: Request, { id }: Record<string, string>) {
   try {
     const store = await itemStore();
     const item = await store.get(id);
-
-    if (!item) {
-      throw new HttpError(404, 'Находка не найдена');
-    }
-
+    if (!item) throw new HttpError(404, 'Находка не найдена');
     return Response.json({ item, store: store.kind });
-  } catch (err) {
-    return errorResponse(err);
+  } catch (error) {
+    return errorResponse(error);
   }
 }

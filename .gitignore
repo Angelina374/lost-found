@@ -43,3 +43,5 @@ yarn-error.*
 # local env files: the connection string and its password stay on your computer
 .env
 .env*.local
+
+.env*

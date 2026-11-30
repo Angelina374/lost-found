@@ -30,7 +30,7 @@ export function errorResponse(error: unknown): Response {
     const code = (error as TodoError).code;
     return Response.json({ error: `Этап ${code} не выполнен`, todo: code }, { status: 501 });
   }
-  console.error(error);
+  console.error('[api]', error instanceof Error ? error.name : 'unknown');
   if (error instanceof Error && error.name.startsWith('Mongo')) {
     return Response.json({ error: 'База данных недоступна' }, { status: 503 });
   }
